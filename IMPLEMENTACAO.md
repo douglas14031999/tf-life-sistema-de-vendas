@@ -9,6 +9,7 @@ Guia completo para implantar, configurar e publicar a loja virtual PWA, o painel
 1. Tenha os arquivos do projeto na pasta local (ou extraídos do pacote enviado).
 2. Confira os arquivos principais incluídos:
    - **Backend (API):** `Code.gs`
+   - **Configuração da API:** `config.js`
    - **Loja Virtual (PWA):** `index.html`, `manifest.webmanifest` e `sw.js`
    - **Painel Administrativo:** `admin.html`
    - **Ícones e Identidade Visual (`img/`):** `img/icon-192.png`, `img/icon-512.png`, `img/icon-maskable-192.png`, `img/icon-maskable-512.png`, `img/apple-touch-icon.png`, `img/favicon.png`, `img/logo.png`, `img/logo-branca.png`, `img/logo-branca.svg`, `img/hero-leaf.png` e `img/og-image.jpg`
@@ -46,10 +47,10 @@ Guia completo para implantar, configurar e publicar a loja virtual PWA, o painel
 
 ## Passo 4: Conectar o Frontend à URL `/exec`
 
-> Se o projeto já estiver apontando para a sua URL `/exec` definitiva, pule este passo. Caso seja uma implantação nova em outra planilha/conta Google, atualize a constante `API`:
+> Se o projeto já estiver apontando para a sua URL `/exec` definitiva, pule este passo. Caso seja uma implantação nova em outra planilha/conta Google:
 
-1. Abra `index.html` (linha `2959`) e substitua o valor de `var API = "..."` pela nova URL `/exec`.
-2. Abra `admin.html` (linha `759`) e substitua o valor de `var API = "..."` pela mesma URL `/exec`.
+1. Abra o arquivo **`config.js`** na raiz do projeto (arquivo de 5 linhas).
+2. Substitua o valor de `API: "..."` pela nova URL `/exec` e salve. Tanto a loja (`index.html`) quanto o painel administrativo (`admin.html`) passam a usar o novo endereço automaticamente.
 
 ---
 

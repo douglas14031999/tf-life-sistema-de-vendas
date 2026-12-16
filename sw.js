@@ -2,11 +2,12 @@
  * Service Worker - TF Life PWA
  * Gerencia cache do shell, modo offline e atualização de conteúdo
  */
-const CACHE_NAME = 'tflife-pwa-v4';
+const CACHE_NAME = 'tflife-pwa-v5';
 
 const STATIC_ASSETS = [
   './',
   './index.html',
+  './config.js',
   './manifest.webmanifest',
   './img/favicon.png',
   './img/apple-touch-icon.png',
@@ -60,6 +61,22 @@ self.addEventListener('fetch', (event) => {
 
   // Não intercepta ou faz fallback de admin.html para index.html
   if (url.pathname.endsWith('/admin.html') || url.pathname === '/admin.html') {
+    return;
+  }
+
+  // config.js: Network First para que trocas de URL /exec entrem no ar na hora
+  if (url.pathname.endsWith('/config.js') || url.pathname === '/config.js') {
+    event.respondWith(
+      fetch(req)
+        .then((networkRes) => {
+          if (networkRes && networkRes.status === 200) {
+            const resClone = networkRes.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, resClone));
+          }
+          return networkRes;
+        })
+        .catch(() => caches.match(req))
+    );
     return;
   }
 

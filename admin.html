@@ -13,6 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="dns-prefetch" href="https://script.google.com">
   <link rel="dns-prefetch" href="https://lh3.googleusercontent.com">
+  <link rel="preload" href="config.js" as="script">
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
 :root{--g:#1E4D35;--hd:#17402B;--l:#9DC83F;--bg:#F2F5EC;--card:#fff;--tx:#14231A;--fg:#14231A;--mu:#5C6B61;--bd:#E0E7D6;--tint:#E8F1D6;--rd:#B3261E;--ac:#1E4D35;--btn:#1E4D35;--btn-tx:#fff;--act-bg:#1E4D35;--act-tx:#fff;--sh:0 1px 2px rgba(18,48,31,.06),0 10px 28px -14px rgba(18,48,31,.2);--fd:'Archivo',system-ui,sans-serif;--fb:'Figtree',system-ui,sans-serif;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -754,9 +755,10 @@ footer{padding-bottom:84px}
 
   <div class="tt" id="tt" role="status"></div>
 
+  <script src="config.js"></script>
   <script>
-    /* Cole aqui a URL /exec gerada na implantação do Apps Script (a mesma da loja). */
-    var API = "https://script.google.com/macros/s/AKfycbwFc9yH6Z-Rfuzr4R-3Dw05v8M0LKDbfxbmjOKEzecvaxMVlfEf5GPVn2Fe8sdiEhXF/exec";
+    /* A URL /exec agora é configurada em um único lugar: arquivo config.js */
+    var API = (window.TFLIFE_CONFIG && window.TFLIFE_CONFIG.API) || "";
 
     var $ = function (i) { return document.getElementById(i) };
     var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] }) };
@@ -767,7 +769,7 @@ footer{padding-bottom:84px}
 
     function toast(t) { var e = $("tt"); e.textContent = t; e.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(function () { e.style.display = "none" }, 2600) }
     function api(a, d) {
-      if (!API) return Promise.resolve({ ok: 0, erro: "Cole a URL do Apps Script na variável API deste arquivo." });
+      if (!API) return Promise.resolve({ ok: 0, erro: "Configure a URL do Apps Script no arquivo config.js." });
       var b = Object.assign({ a: a, t: TOKEN }, d || {});
       return fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(b) })
         .then(function (r) { return r.json() })
