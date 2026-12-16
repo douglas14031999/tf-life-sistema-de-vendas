@@ -101,7 +101,7 @@ function cacheGetBig(key) {
 }
 function limparCache() {
   try {
-    var c = CacheService.getScriptCache(), n = parseInt(c.get('loja_n'), 10) || 0, ks = ['loja_n', 'loja_publica', 'admin_tudo'];
+    var c = CacheService.getScriptCache(), n = parseInt(c.get('loja_n'), 10) || 0, ks = ['loja_n'];
     for (var i = 0; i < n; i++) ks.push('loja_' + i);
     c.removeAll(ks);
   } catch (x) {}
@@ -160,10 +160,16 @@ function hash(u, s) {
 }
 function sessao(t) {
   if (!t) return null;
-  var c = CacheService.getScriptCache(), g = c.getAll(['uv', 's_' + t]), uv = g.uv || '0';
+  var c = CacheService.getScriptCache(), g = c.getAll(['uv', 's_' + t, 't_' + t]), uv = g.uv || '0';
   if (g['s_' + t]) { try { var o = JSON.parse(g['s_' + t]); if (o.v === uv) return o.u; } catch (x) {} }
-  var user = c.get('t_' + t); if (!user) return null;
-  var u = rd('Usuarios').filter(function (r) { return r.usuario === user && bool(r.ativo); })[0];
+  var rawT = g['t_' + t]; if (!rawT) return null;
+  var user = rawT, tUv = null;
+  try {
+    var objT = JSON.parse(rawT);
+    if (objT && objT.user) { user = objT.user; tUv = objT.v; }
+  } catch (x) {}
+  if (tUv !== null && tUv !== uv) return null;
+  var u = rd('Usuarios').filter(function (r) { return String(r.usuario).trim().toLowerCase() === String(user).trim().toLowerCase() && bool(r.ativo); })[0];
   if (u) { try { c.put('s_' + t, JSON.stringify({ v: uv, u: u }), 300); } catch (x) {} }
   return u || null;
 }
@@ -178,9 +184,9 @@ function login(d) {
     return { ok: 0, erro: 'Usuário ou senha incorretos.' };
   }
   cache.remove(chave);
-  var t = Utilities.getUuid() + Utilities.getUuid(), trocar = bool(u.trocar_senha);
-  cache.put('t_' + t, u.usuario, SESSAO_S);
-  try { cache.put('s_' + t, JSON.stringify({ v: cache.get('uv') || '0', u: u }), 300); } catch (x) {}
+  var t = Utilities.getUuid() + Utilities.getUuid(), trocar = bool(u.trocar_senha), uv = cache.get('uv') || '0';
+  cache.put('t_' + t, JSON.stringify({ user: String(u.usuario).trim().toLowerCase(), v: uv }), SESSAO_S);
+  try { cache.put('s_' + t, JSON.stringify({ v: uv, u: u }), 300); } catch (x) {}
   var r = { ok: 1, token: t, nome: u.nome, trocar: trocar };
   // OTIMIZAÇÃO CRÍTICA: Os dados completos do painel já vão no retorno do login!
   if (!trocar) {
@@ -189,16 +195,16 @@ function login(d) {
   return r;
 }
 function senha(d) {
-  var u = d.u, nova = String(d.nova || '');
-  if (u.senha_hash !== hash(u.usuario, String(d.atual || ''))) return { ok: 0, erro: 'Senha atual incorreta.' };
+  var u = d.u, uNorm = String(u.usuario || '').trim().toLowerCase(), nova = String(d.nova || '');
+  if (u.senha_hash !== hash(uNorm, String(d.atual || ''))) return { ok: 0, erro: 'Senha atual incorreta.' };
   if (nova.length < 8) return { ok: 0, erro: 'A nova senha precisa ter pelo menos 8 caracteres.' };
   if (nova === d.atual) return { ok: 0, erro: 'Escolha uma senha diferente da atual.' };
   var s = getSheet('Usuarios');
   if (s) {
-    s.getRange(u._row, 3).setValue(hash(u.usuario, nova));
+    s.getRange(u._row, 3).setValue(hash(uNorm, nova));
     s.getRange(u._row, 5).setValue(false);
   }
-  try { CacheService.getScriptCache().remove('s_' + d.t); } catch (x) {}
+  try { CacheService.getScriptCache().remove('s_' + d.t); CacheService.getScriptCache().remove('t_' + d.t); } catch (x) {}
   inv('Usuarios'); bumpUV();
   return { ok: 1 };
 }
@@ -276,7 +282,7 @@ function imagem(d) {
   if (!m) return { ok: 0, erro: 'Formato de imagem não aceito (use JPG, PNG ou WebP).' };
   var bytes = Utilities.base64Decode(m[3]);
   if (bytes.length > 3 * 1024 * 1024) return { ok: 0, erro: 'Imagem acima de 3 MB.' };
-  var f = pastaImagens().createFile(Utilities.newBlob(bytes, m[1], 'produto-' + Date.now() + '.' + m[2].split('/')[1]));
+  var f = pastaImagens().createFile(Utilities.newBlob(bytes, m[1], 'produto-' + Date.now() + '.' + m[2]));
   if (SHARE_POR_ARQUIVO) f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   return { ok: 1, url: 'https://drive.google.com/thumbnail?id=' + f.getId() + '&sz=w900' };
 }
@@ -303,16 +309,23 @@ function salvarProduto(d) {
   categoria = catValida.nome;
   if (!(preco >= 0)) return { ok: 0, erro: 'Preço inválido.' };
   if (!(est >= 0)) return { ok: 0, erro: 'Estoque inválido.' };
-  var img = String(p.imagem || ''); if (img && !/^https:\/\//.test(img)) return { ok: 0, erro: 'Imagem inválida.' };
-  var id = p.id || 'p' + Date.now().toString(36);
+  var img = String(p.imagem || '').trim(); if (img && !/^https:\/\//.test(img)) return { ok: 0, erro: 'Imagem inválida.' };
+  var id = String(p.id || ('p' + Date.now().toString(36)));
   var ex = rd('Produtos').filter(function (r) { return String(r.id) === id; })[0];
 
   var varsJson = '', novasImagens = [];
   if (img) novasImagens.push(img);
   var listaV = parseVars(p.variacoes);
   if (listaV.length) {
+    for (var vi = 0; vi < listaV.length; vi++) {
+      var vImg = listaV[vi] && listaV[vi].imagem ? String(listaV[vi].imagem).trim() : '';
+      if (vImg && !/^https:\/\//.test(vImg)) return { ok: 0, erro: 'Imagem de variação inválida.' };
+      if (vImg) {
+        listaV[vi].imagem = vImg;
+        novasImagens.push(vImg);
+      }
+    }
     varsJson = JSON.stringify(listaV);
-    listaV.forEach(function (v) { if (v && v.imagem) novasImagens.push(v.imagem); });
     if (!img && listaV[0].imagem) img = listaV[0].imagem;
   }
 
@@ -336,7 +349,8 @@ function salvarProduto(d) {
   return { ok: 1, id: id };
 }
 function excluirProduto(d) {
-  var r = rd('Produtos').filter(function (x) { return String(x.id) === d.id; })[0];
+  var id = String(d.id || '');
+  var r = rd('Produtos').filter(function (x) { return String(x.id) === id; })[0];
   if (!r) return { ok: 0, erro: 'Produto não encontrado.' };
   if (r.imagem) enfileirarExclusao(r.imagem);
   parseVars(r.variacoes).forEach(function (v) { if (v && v.imagem) enfileirarExclusao(v.imagem); });
@@ -346,16 +360,16 @@ function excluirProduto(d) {
   return { ok: 1 };
 }
 function salvarCategoria(d) {
-  var nome = String(d.nome || '').trim(), antigo = d.antigo, s = getSheet('Categorias');
+  var nome = String(d.nome || '').trim(), antigo = String(d.antigo || '').trim(), s = getSheet('Categorias');
   if (!nome) return { ok: 0, erro: 'Informe o nome da categoria.' };
   var todas = rd('Categorias');
-  if (todas.some(function (c) { return c.nome === nome && c.nome !== antigo; })) return { ok: 0, erro: 'Já existe uma categoria com esse nome.' };
-  var ex = todas.filter(function (c) { return c.nome === antigo; })[0];
+  if (todas.some(function (c) { return String(c.nome).trim().toLowerCase() === nome.toLowerCase() && String(c.nome).trim() !== antigo; })) return { ok: 0, erro: 'Já existe uma categoria com esse nome.' };
+  var ex = todas.filter(function (c) { return String(c.nome).trim() === antigo; })[0];
   var linha = ex ? ex._row : linhaLivre(s);
   s.getRange(linha, 1, 1, 3).setValues([[safe(nome), Number(d.ordem) || 0, !!d.ativa]]);
   if (ex && antigo !== nome) {
     var ps = getSheet('Produtos');
-    if (ps) rd('Produtos').forEach(function (p) { if (p.categoria === antigo) ps.getRange(p._row, 3).setValue(nome); });
+    if (ps) rd('Produtos').forEach(function (p) { if (String(p.categoria).trim() === antigo) ps.getRange(p._row, 3).setValue(safe(nome)); });
     inv('Produtos');
   }
   invC('Categorias'); limparCache();
@@ -378,7 +392,7 @@ function salvarUsuario(d) {
   var nova = String(d.senha || '');
   if (!ex && nova.length < 8) return { ok: 0, erro: 'A senha temporária precisa ter pelo menos 8 caracteres.' };
   if (nova && nova.length < 8) return { ok: 0, erro: 'A senha precisa ter pelo menos 8 caracteres.' };
-  if (ex && usuario === d.u.usuario && !d.ativo) return { ok: 0, erro: 'Você não pode desativar o próprio usuário.' };
+  if (ex && usuario === String(d.u.usuario || '').trim().toLowerCase() && !d.ativo) return { ok: 0, erro: 'Você não pode desativar o próprio usuário.' };
   var linha = ex ? ex._row : linhaLivre(s);
   s.getRange(linha, 1, 1, 2).setValues([[usuario, safe(nome)]]);
   s.getRange(linha, 4).setValue(!!d.ativo);
@@ -388,11 +402,15 @@ function salvarUsuario(d) {
 }
 function salvarConfig(d) {
   var s = getSheet('Configuracoes'), zap = onlyDigits(d.whatsapp);
+  if (!s) s = getOuCriarAba('Configuracoes', ['chave', 'valor']);
   if (zap.length < 12) return { ok: 0, erro: 'WhatsApp: use 55 + DDD + número, só dígitos.' };
-  rd('Configuracoes').forEach(function (r) {
-    if (r.chave === 'whatsapp') { var c = s.getRange(r._row, 2); c.setNumberFormat('@'); c.setValue(zap); }
-    if (r.chave === 'faixa') s.getRange(r._row, 2).setValue(safe(String(d.faixa || '').trim()));
+  var rows = rd('Configuracoes'), achouZap = false, achouFaixa = false, faixaVal = safe(String(d.faixa || '').trim());
+  rows.forEach(function (r) {
+    if (r.chave === 'whatsapp') { achouZap = true; var c = s.getRange(r._row, 2); c.setNumberFormat('@'); c.setValue(zap); }
+    if (r.chave === 'faixa') { achouFaixa = true; s.getRange(r._row, 2).setValue(faixaVal); }
   });
+  if (!achouZap) { var l1 = linhaLivre(s); s.getRange(l1, 1).setValue('whatsapp'); var c1 = s.getRange(l1, 2); c1.setNumberFormat('@'); c1.setValue(zap); }
+  if (!achouFaixa) { var l2 = linhaLivre(s); s.getRange(l2, 1, 1, 2).setValues([['faixa', faixaVal]]); }
   invC('Configuracoes'); limparCache();
   return { ok: 1 };
 }
@@ -467,7 +485,9 @@ function pedidosListAction() { return { ok: 1, pedidos: pedidosList(MAX_PED), re
 
 function atualizarStatusPedido(d) {
   var id = String(d.id || '').trim(), st = String(d.status || '').trim();
+  var PERMITIDOS = { 'Recebido': 1, 'Em preparo': 1, 'Pronto / Enviado': 1, 'Entregue': 1, 'Cancelado': 1 };
   if (!id || !st) return { ok: 0, erro: 'Informe o ID e o novo status.' };
+  if (!PERMITIDOS[st]) return { ok: 0, erro: 'Status inválido.' };
   var s = getSheet('Pedidos'); if (!s) return { ok: 0, erro: 'Aba Pedidos não encontrada.' };
   var lin = acharLinha(s, id); if (!lin) return { ok: 0, erro: 'Pedido não encontrado.' };
   s.getRange(lin, 9).setValue(safe(st)); bumpPV();
@@ -566,6 +586,7 @@ function upsertCliente(telefone, nome, endereco, agora, dispositivo) {
     try { s.getRange(lin, colTel).setNumberFormat('@'); } catch (x) {}
     s.getRange(lin, 1, 1, ncol).setValues([nv]);
   }
+  inv(s.getName());
 }
 
 /* ---------- Cupons ---------- */
@@ -629,12 +650,13 @@ function salvarCupom(d) {
   var ex = rd('Cupons').filter(function (r) { return String(r.codigo || '').trim().toUpperCase() === codigo; })[0];
   var linha = ex ? ex._row : linhaLivre(s), usos = ex ? (parseInt(ex.usos_atuais, 10) || 0) : 0;
   try { s.getRange(linha, 1).setNumberFormat('@'); s.getRange(linha, 6).setNumberFormat('@'); } catch (x) {}
-  s.getRange(linha, 1, 1, 7).setValues([[codigo, tipo, valor, parseInt(c.limite_usos, 10) || 0, usos, c.validade ? formatarDataCupom(c.validade) : '', bool(c.ativo)]]);
+  s.getRange(linha, 1, 1, 7).setValues([[codigo, tipo, valor, Math.max(0, parseInt(c.limite_usos, 10) || 0), usos, c.validade ? formatarDataCupom(c.validade) : '', bool(c.ativo)]]);
   inv('Cupons');
   return { ok: 1, codigo: codigo };
 }
 function excluirCupom(d) {
   var codigo = String(d.codigo || '').trim().toUpperCase(), s = getSheet('Cupons');
+  if (!codigo) return { ok: 0, erro: 'Informe o código do cupom.' };
   if (!s) return { ok: 0, erro: 'Aba de cupons não encontrada.' };
   var ex = rd('Cupons').filter(function (r) { return String(r.codigo || '').trim().toUpperCase() === codigo; })[0];
   if (!ex) return { ok: 0, erro: 'Cupom não encontrado.' };
@@ -655,24 +677,80 @@ function precoItem(p, it) {
   }
   return pr;
 }
+function proximoNumeroPedido(sPed, lin) {
+  var P = PropertiesService.getScriptProperties();
+  var atual = parseInt(P.getProperty('ultimo_num_pedido') || '0', 10);
+  if (!atual) {
+    var maxSheet = Math.max(0, sPed.getLastRow() - 1, lin - 2);
+    if (sPed.getLastRow() >= 2) {
+      var colIds = sPed.getRange(2, 1, sPed.getLastRow() - 1, 1).getValues();
+      for (var i = 0; i < colIds.length; i++) {
+        var m = /^PED-0*(\d+)$/i.exec(String(colIds[i][0] || '').trim());
+        if (m) maxSheet = Math.max(maxSheet, parseInt(m[1], 10) || 0);
+      }
+    }
+    atual = maxSheet;
+  }
+  var proximo = atual + 1;
+  P.setProperty('ultimo_num_pedido', String(proximo));
+  return proximo;
+}
 function pedido(d) {
   var sProd = getSheet('Produtos'), pm = {};
   rd('Produtos').forEach(function (r) { if (r.id !== '') pm[String(r.id)] = r; });
 
-  var itens = [], mapa = {}, falta = [];
+  var itens = [], mapa = {}, varMapa = {}, tamMapa = {}, falta = [];
   (d.itens || []).slice(0, 40).forEach(function (i) {
     var q = parseInt(i.q, 10), id = String(i.id || '');
     if (!(q > 0 && q <= 50)) return;
     var p = pm[id];
     if (!p || !bool(p.ativo)) { if (falta.indexOf('produto indisponível') < 0) falta.push('produto indisponível'); return; }
     mapa[id] = (mapa[id] || 0) + q;
+    var vKey = String(i.varId || i.varNome || '');
+    if (vKey) {
+      var vk = id + '||' + vKey;
+      varMapa[vk] = (varMapa[vk] || 0) + q;
+      if (i.tam) {
+        var tk = vk + '||' + String(i.tam);
+        tamMapa[tk] = (tamMapa[tk] || 0) + q;
+      }
+    }
     itens.push({ id: id, q: q, varId: i.varId, varNome: i.varNome, cor: i.cor, tam: i.tam });
   });
   var ids = Object.keys(mapa);
   if (!ids.length && !falta.length) return { ok: 0, erro: 'Carrinho vazio.' };
   ids.forEach(function (id) {
-    var est = parseInt(pm[id].estoque, 10) || 0;
-    if (est < mapa[id]) falta.push(pm[id].nome + ' (restam ' + est + ')');
+    var p = pm[id], est = parseInt(p.estoque, 10) || 0;
+    if (est < mapa[id]) {
+      falta.push(p.nome + ' (restam ' + est + ')');
+      return;
+    }
+    var vars = parseVars(p.variacoes);
+    if (vars.length) {
+      var checked = {};
+      itens.filter(function (it) { return it.id === id && (it.varId || it.varNome); }).forEach(function (it) {
+        for (var vi = 0; vi < vars.length; vi++) {
+          var v = vars[vi];
+          if ((it.varId && v.id === it.varId) || (it.varNome && v.nome === it.varNome)) {
+            var vk = id + '||' + String(it.varId || it.varNome || '');
+            var vEst = parseInt(v.estoque, 10);
+            if (!checked[vk] && !isNaN(vEst) && vEst < (varMapa[vk] || 0)) {
+              checked[vk] = true;
+              falta.push(p.nome + ' (' + (v.nome || it.varNome) + ' - restam ' + vEst + ')');
+            }
+            if (v.tamanhos && it.tam && v.tamanhos[it.tam] !== undefined) {
+              var tk = vk + '||' + String(it.tam);
+              var tEst = parseInt(v.tamanhos[it.tam], 10) || 0;
+              if (!checked[tk] && tEst < (tamMapa[tk] || 0)) {
+                checked[tk] = true;
+                falta.push(p.nome + ' (' + (v.nome || it.varNome) + ' Tam ' + it.tam + ' - restam ' + tEst + ')');
+              }
+            }
+            break;
+          }
+        }
+      });
+    }
   });
   if (falta.length) return { ok: 0, erro: 'Sem estoque suficiente: ' + falta.join(', ') + '.', atualizar: 1 };
 
@@ -683,13 +761,15 @@ function pedido(d) {
     var vars = parseVars(p.variacoes), mudou = false;
     if (vars.length) {
       itens.filter(function (it) { return it.id === id && (it.varId || it.varNome); }).forEach(function (it) {
-        vars.forEach(function (v) {
+        for (var vi = 0; vi < vars.length; vi++) {
+          var v = vars[vi];
           if ((it.varId && v.id === it.varId) || (it.varNome && v.nome === it.varNome)) {
             v.estoque = Math.max(0, (parseInt(v.estoque, 10) || 0) - it.q);
             if (v.tamanhos && it.tam && v.tamanhos[it.tam] !== undefined) v.tamanhos[it.tam] = Math.max(0, (parseInt(v.tamanhos[it.tam], 10) || 0) - it.q);
             mudou = true;
+            break;
           }
-        });
+        }
       });
       if (mudou) sProd.getRange(p._row, 13).setValue(JSON.stringify(vars));
     }
@@ -724,15 +804,13 @@ function pedido(d) {
   var pag = String(d.pagamento || d.forma_pagamento || '').trim(), disp = String(d.dispositivo || d.device_id || '').trim();
 
   var sPed = garantirAbaPedidos(), lin = linhaLivre(sPed);
-  var numPedido = Math.max(1, Math.max(sPed.getLastRow(), lin - 1));
-  var idPedido = 'PED-' + ('0000' + numPedido).slice(-4);
+  var numPedido = proximoNumeroPedido(sPed, lin);
+  var idPedido = 'PED-' + (numPedido < 10000 ? ('0000' + numPedido).slice(-4) : String(numPedido));
   var txtItens = resumo.join('; ');
   if (cupomCod && desconto > 0) txtItens += ' [CUPOM: ' + cupomCod + ' (-R$ ' + desconto.toFixed(2) + ')]';
 
-  try {
-    try { sPed.getRange(lin, 3).setNumberFormat('@'); } catch (x) {}
-    sPed.getRange(lin, 1, 1, 9).setValues([[idPedido, agoraStr, tel, safe(nomeC), safe(endC), safe(pag), safe(txtItens), totalFinal, 'Recebido']]);
-  } catch (xp) { Logger.log('Pedido: ' + xp); }
+  try { sPed.getRange(lin, 3).setNumberFormat('@'); } catch (x) {}
+  sPed.getRange(lin, 1, 1, 9).setValues([[idPedido, agoraStr, tel, safe(nomeC), safe(endC), safe(pag), safe(txtItens), totalFinal, 'Recebido']]);
   if (tel) { try { upsertCliente(tel, nomeC, endC, agoraStr, disp); } catch (xc2) { Logger.log('Cliente: ' + xc2); } }
 
   inv('Produtos'); limparCache(); bumpPV();

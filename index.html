@@ -2691,7 +2691,7 @@
           em poucos cliques.</p>
         <a class="btn" href="#produtos">Ver produtos</a><a class="btn o" href="#sobre">Conhecer a TF Life</a>
       </div>
-      <div class="leaf"><img src="img/hero-leaf.png" alt="" width="260" height="260" loading="lazy"></div>
+      <div class="leaf"><img src="img/hero-leaf.png" alt="" width="260" height="260"></div>
     </div>
   </div>
 
@@ -3066,7 +3066,8 @@
     function noCarrinho(id, varId, tam) {
       return cart.reduce(function (n, i) {
         var matchId = (i.id == id);
-        var matchVar = (!varId || i.varId == varId || (!i.varId && !varId));
+        var iVar = i.varId || i.varNome || '';
+        var matchVar = (!varId || iVar == varId || (!iVar && !varId));
         var matchTam = (!tam || i.tam == tam);
         if (matchId && matchVar && matchTam) return n + i.q;
         return n;
@@ -3223,11 +3224,11 @@
       if (tams.length && !sel.tam) {
         msgEstoque = 'Selecione um tamanho acima';
       } else if (rest <= 0) {
-        msgEstoque = 'Sem estoque disponível' + (sel.tam ? ' no tamanho ' + sel.tam : '');
+        msgEstoque = 'Sem estoque disponível' + (sel.tam ? ' no tamanho ' + esc(sel.tam) : '');
       } else if (rest <= 5) {
-        msgEstoque = 'Restam apenas ' + rest + ' disponíveis' + (sel.tam ? ' no tamanho ' + sel.tam : '');
+        msgEstoque = 'Restam apenas ' + rest + ' disponíveis' + (sel.tam ? ' no tamanho ' + esc(sel.tam) : '');
       } else {
-        msgEstoque = 'Em estoque (' + rest + ' disponíveis' + (sel.tam ? ' no tamanho ' + sel.tam : '') + ')';
+        msgEstoque = 'Em estoque (' + rest + ' disponíveis' + (sel.tam ? ' no tamanho ' + esc(sel.tam) : '') + ')';
       }
 
       h += '<div class="op"><b>Quantidade</b><div class="q"><button data-dq="-1" aria-label="Diminuir"' + (sel.q <= 1 || rest < 1 ? ' disabled' : '') + '>−</button><span aria-live="polite">' + (rest < 1 ? 0 : sel.q) + '</span><button data-dq="1" aria-label="Aumentar"' + (sel.q >= rest || rest < 1 ? ' disabled' : '') + '>+</button></div>'
@@ -3250,21 +3251,17 @@
       var itPreco = varItem ? Number(varItem.preco) : Number(p.preco);
       var itImg = (varItem && varItem.imagem) ? varItem.imagem : p.imagem;
       var itVarNome = varItem ? (varItem.nome || '') : '';
-      var itVarId = varItem ? (varItem.id || ('v_' + sel.varIdx)) : '';
+      var itVarId = varItem ? (varItem.id || varItem.nome || ('v_' + sel.varIdx)) : '';
 
       if (lista(p.tamanhos).length && !sel.tam) { $("e1").textContent = "Escolha um tamanho para continuar."; return }
       var restAtual = restante(p, varItem, sel.tam);
       if (restAtual < 1) { $("e1").textContent = "Tamanho esgotado nesta cor."; return }
-      if (sel.q > restAtual) { $("e1").textContent = "Quantidade acima do estoque disponível."; return }
+      if (sel.q > restAtual) { $("e1").textContent = "Você atingiu o limite do estoque disponível (" + restAtual + " un)."; return }
 
       var x = cart.filter(function (i) {
         return i.id == p.id && i.varId == itVarId && i.cor == sel.cor && i.tam == sel.tam;
       })[0];
       if (x) {
-        if (x.q + sel.q > restAtual) {
-          $("e1").textContent = "Você já atingiu o estoque disponível (" + restAtual + " un) no carrinho.";
-          return;
-        }
         x.q += sel.q;
       } else {
         cart.push({
@@ -3444,12 +3441,34 @@
       document.body.style.overflow = "hidden";
     }
 
+    var META_PADRAO = {
+      title: document.title,
+      ogTitle: (document.querySelector('meta[property="og:title"]') || {}).content || '',
+      ogDesc: (document.querySelector('meta[property="og:description"]') || {}).content || '',
+      ogImg: (document.querySelector('meta[property="og:image"]') || {}).content || ''
+    };
+
+    function restaurarMetaTagsPadrao() {
+      try {
+        document.title = META_PADRAO.title;
+        var mTitle = document.querySelector('meta[property="og:title"]');
+        if (mTitle && META_PADRAO.ogTitle) mTitle.setAttribute('content', META_PADRAO.ogTitle);
+        var mDesc = document.querySelector('meta[property="og:description"]');
+        if (mDesc && META_PADRAO.ogDesc) mDesc.setAttribute('content', META_PADRAO.ogDesc);
+        var mImg = document.querySelector('meta[property="og:image"]');
+        if (mImg && META_PADRAO.ogImg) mImg.setAttribute('content', META_PADRAO.ogImg);
+        var mImgSec = document.querySelector('meta[property="og:image:secure_url"]');
+        if (mImgSec && META_PADRAO.ogImg) mImgSec.setAttribute('content', META_PADRAO.ogImg);
+      } catch (e) { }
+    }
+
     function fecharModalFotos() {
       var ov = $("modal-foto-ov");
       if (!ov || !modalFotoState.aberto) return;
       ov.classList.remove("on");
       modalFotoState.aberto = false;
       document.body.style.overflow = "";
+      restaurarMetaTagsPadrao();
       setTimeout(function () {
         if (!modalFotoState.aberto) ov.style.display = "none";
       }, 250);
@@ -3917,6 +3936,15 @@
           sel.varIdx = varIdx;
           sel.varAtiva = p.variacoes[varIdx];
           if (sel.varAtiva.nome) sel.cor = sel.varAtiva.nome;
+          var tams = lista(p.tamanhos);
+          if (tams.length) {
+            if (!sel.tam || restante(p, sel.varAtiva, sel.tam) < 1) {
+              sel.tam = "";
+              for (var ti = 0; ti < tams.length; ti++) {
+                if (restante(p, sel.varAtiva, tams[ti]) > 0) { sel.tam = tams[ti]; break; }
+              }
+            }
+          }
           drawDetalhe();
         }
       }
@@ -4000,12 +4028,11 @@
     }
 
     function renderizarSelecaoEnderecos(listaEnd, endAtivo) {
-      var header = $("end-header"), container = $("end-chips"), hint = $("end-hint"), inputAd = $("ad"), btnClear = $("btn-clear-ad");
+      var header = $("end-header"), container = $("end-chips"), inputAd = $("ad"), btnClear = $("btn-clear-ad");
       if (!inputAd) return;
 
       var ends = normalizarListaEnderecos(listaEnd, endAtivo);
       if (btnClear) btnClear.style.display = inputAd.value ? "block" : "none";
-      if (hint) hint.style.display = "none";
 
       // Se o cliente tem 0 ou apenas 1 endereço salvo, não exibe chips repetidos
       if (ends.length <= 1) {
@@ -4117,6 +4144,12 @@
       return null;
     }
 
+    var clienteJaEditou = false;
+    ["nm", "ad"].forEach(function (cid) {
+      var el = $(cid);
+      if (el) el.addEventListener("input", function () { clienteJaEditou = true; });
+    });
+
     function aplicarDadosCliente(res, fonte) {
       if (!res) return;
       var msgTel = $("tel-msg");
@@ -4124,12 +4157,12 @@
 
       if (telLimpo) {
         var telFmt = formatarTelefone(telLimpo);
-        if (!$("tel").value || $("tel").value !== telFmt) {
+        if (!$("tel").value) {
           $("tel").value = telFmt;
         }
         ultimoTelBuscado = telLimpo;
       }
-      if (res.nome && (!$("nm").value || fonte === "servidor")) {
+      if (res.nome && (!$("nm").value || (fonte === "servidor" && !clienteJaEditou))) {
         $("nm").value = res.nome;
       }
 
@@ -4137,7 +4170,7 @@
       var endAtual = $("ad").value.trim();
       var endEscolhido = endAtual || res.endereco || (listaEnd.length ? listaEnd[0] : "");
 
-      if (endEscolhido && (!endAtual || fonte === "servidor")) {
+      if (endEscolhido && (!endAtual || (fonte === "servidor" && !clienteJaEditou && !endAtual))) {
         $("ad").value = endEscolhido;
       }
       if ($("btn-clear-ad")) {
@@ -4310,6 +4343,12 @@
       var msgCp = $("cp-msg");
       if (!cod) {
         msgCp.textContent = "Digite o código do cupom.";
+        msgCp.style.color = "#c62828";
+        msgCp.style.display = "block";
+        return;
+      }
+      if (!API) {
+        msgCp.textContent = "Cupons disponíveis apenas com a loja online conectada.";
         msgCp.style.color = "#c62828";
         msgCp.style.display = "block";
         return;
@@ -4499,6 +4538,8 @@
       salvarClienteLocal({ telefone: telLimpo, nome: nm, endereco: ad });
       if (!API) { ir(urlInicial); fim(); return; }
       btn.disabled = true; btn.textContent = "Enviando…";
+      msg.className = "mu";
+      msg.textContent = "Registrando seu pedido…";
 
       var payload = {
         a: "pedido",
@@ -4542,14 +4583,16 @@
             } catch (e) { }
 
             var numReal = r.num_pedido || r.id_pedido || numProvisorio;
+            var descReal = (r.desconto !== undefined) ? Number(r.desconto) : descVal;
+            var cupomReal = (descReal > 0) ? cupomAtivo : null;
             var msgReal = montarMensagemPedido({
               numPedido: numReal,
               nome: nm,
               telefone: tel,
               cart: cart,
-              cupom: cupomAtivo,
+              cupom: cupomReal,
               subtotal: t,
-              desconto: descVal,
+              desconto: descReal,
               endereco: ad,
               pagamento: pg
             });
@@ -4558,7 +4601,8 @@
             fim();
           }
           else {
-            if (w) w.close();
+            if (w && !w.closed) w.close();
+            msg.className = "err";
             msg.textContent = r.erro || "Não foi possível registrar o pedido.";
             if (r.atualizar) carregar().then(function () {
               cart = cart.filter(function (i) { return prod(i.id); });
@@ -4567,8 +4611,9 @@
           }
         })
         .catch(function () {
-          ir(urlInicial);
-          fim();
+          if (w && !w.closed) w.close();
+          msg.className = "err";
+          msg.textContent = "Falha de conexão ao registrar o pedido. Verifique a internet e tente novamente.";
         })
         .then(function () {
           btn.disabled = false;

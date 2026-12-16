@@ -788,7 +788,12 @@ footer{padding-bottom:84px}
       $("px").hidden = forcada; $("ps").textContent = forcada ? "Por segurança, defina uma nova senha para continuar." : "Escolha uma nova senha para a sua conta."
     }
     function telaApp() { $("lg").hidden = true; $("pw").hidden = true; $("app").hidden = false; $("who").textContent = "Olá, " + NOME }
-    function sair(msg) { TOKEN = ""; try { localStorage.removeItem("tf_t"); localStorage.removeItem("tf_n"); } catch (e) { } telaLogin(msg) }
+    function sair(msg) {
+      TOKEN = ""; NOME = "";
+      S = { produtos: [], categorias: [], usuarios: [], cupons: [], pedidos: [], config: {} };
+      try { localStorage.removeItem("tf_t"); localStorage.removeItem("tf_n"); localStorage.removeItem("tf_admin_data"); } catch (e) { }
+      telaLogin(msg);
+    }
     $("lf").onsubmit = function (e) {
       e.preventDefault(); var b = $("lb"); busy(b, true); b.textContent = "Entrando…"; $("le").textContent = "";
       api("login", { usuario: $("lu").value, senha: $("ls").value }).then(function (r) {
@@ -863,7 +868,7 @@ footer{padding-bottom:84px}
       // Se ainda não há cache local, exibe um skeleton limpo para evitar tela em branco
       if (!temCache) {
         $("tb").innerHTML = '<tr><td colspan="6" style="text-align:center;padding:36px;color:var(--mu)"><div style="display:inline-block;width:24px;height:24px;border:3px solid var(--bd);border-top-color:var(--ac);border-radius:50%;animation:spin 0.8s linear infinite;margin-bottom:8px"></div><div>Carregando produtos…</div></td></tr>';
-        if ($("ped-tb")) $("ped-tb").innerHTML = '<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--mu)">Carregando pedidos…</td></tr>';
+        if ($("ped-tb")) $("ped-tb").innerHTML = '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--mu)">Carregando pedidos…</td></tr>';
       }
 
       // Sincronização em segundo plano com o servidor
@@ -1183,9 +1188,9 @@ footer{padding-bottom:84px}
             var txtGrade = tamsLista.map(function(tm){
               var qTam = porTam[tm];
               if (qTam <= 5) {
-                return '<span style="color:var(--rd);font-weight:700">' + tm + ': ' + qTam + '</span>';
+                return '<span style="color:var(--rd);font-weight:700">' + esc(tm) + ': ' + qTam + '</span>';
               }
-              return tm + ': ' + qTam;
+              return esc(tm) + ': ' + qTam;
             }).join(' · ');
             estoqueHtml += '<br><small style="color:var(--mu);font-size:11px">' + txtGrade + '</small>';
           }
@@ -1316,18 +1321,20 @@ footer{padding-bottom:84px}
           if (precoInp) varsProduto[idx].preco = precoInp.value === "" ? "" : parseFloat(precoInp.value);
 
           if (temTams) {
-            if (!varsProduto[idx].tamanhos) varsProduto[idx].tamanhos = {};
+            var novosTams = {};
             var tamInputs = card.querySelectorAll(".var-tam-input");
             var sub = 0;
             tamInputs.forEach(function (tin) {
               var tm = tin.dataset.tam;
               var qVal = tin.value === "" ? 0 : parseInt(tin.value, 10);
               if (isNaN(qVal) || qVal < 0) qVal = 0;
-              varsProduto[idx].tamanhos[tm] = qVal;
+              novosTams[tm] = qVal;
               sub += qVal;
             });
+            varsProduto[idx].tamanhos = novosTams;
             varsProduto[idx].estoque = sub;
           } else {
+            varsProduto[idx].tamanhos = {};
             if (estInp) varsProduto[idx].estoque = estInp.value === "" ? "" : parseInt(estInp.value, 10);
           }
         }
@@ -1442,9 +1449,7 @@ footer{padding-bottom:84px}
       var nomes = varsProduto
         .map(function (v) { return (v.nome || "").trim(); })
         .filter(function (n) { return n && n.toLowerCase() !== "padrão"; });
-      if (nomes.length) {
-        $("co").value = nomes.join(", ");
-      }
+      $("co").value = nomes.join(", ");
     }
 
     function renderVars() {
@@ -1495,14 +1500,14 @@ footer{padding-bottom:84px}
             var qVal = (v.tamanhos && v.tamanhos[tm] !== undefined) ? v.tamanhos[tm] : "";
             return '<div class="var-tam-item">'
                  + '  <span class="var-tam-label">' + esc(tm) + '</span>'
-                 + '  <input type="number" min="0" step="1" class="var-tam-input" data-var-idx="' + idx + '" data-tam="' + esc(tm) + '" value="' + qVal + '" placeholder="0">'
+                 + '  <input type="number" min="0" step="1" class="var-tam-input" data-var-idx="' + idx + '" data-tam="' + esc(tm) + '" value="' + esc(qVal) + '" placeholder="0">'
                  + '</div>';
           }).join("");
 
           estoqueInputHtml = '<div class="var-grid-2">'
             + '  <div>'
             + '    <label>Preço (R$)</label>'
-            + '    <input type="number" step="0.01" min="0" class="var-preco" data-idx="' + idx + '" value="' + (v.preco !== undefined ? v.preco : '') + '" placeholder="0,00" required>'
+            + '    <input type="number" step="0.01" min="0" class="var-preco" data-idx="' + idx + '" value="' + esc(v.preco !== undefined ? v.preco : '') + '" placeholder="0,00" required>'
             + '  </div>'
             + '  <div>'
             + '    <label>Estoque total desta cor/foto</label>'
@@ -1520,11 +1525,11 @@ footer{padding-bottom:84px}
           estoqueInputHtml = '<div class="var-grid-2">'
             + '  <div>'
             + '    <label>Preço (R$)</label>'
-            + '    <input type="number" step="0.01" min="0" class="var-preco" data-idx="' + idx + '" value="' + (v.preco !== undefined ? v.preco : '') + '" placeholder="0,00" required>'
+            + '    <input type="number" step="0.01" min="0" class="var-preco" data-idx="' + idx + '" value="' + esc(v.preco !== undefined ? v.preco : '') + '" placeholder="0,00" required>'
             + '  </div>'
             + '  <div>'
             + '    <label>Estoque (un)</label>'
-            + '    <input type="number" min="0" step="1" class="var-estoque" data-idx="' + idx + '" value="' + (v.estoque !== undefined ? v.estoque : '') + '" placeholder="0" required>'
+            + '    <input type="number" min="0" step="1" class="var-estoque" data-idx="' + idx + '" value="' + esc(v.estoque !== undefined ? v.estoque : '') + '" placeholder="0" required>'
             + '  </div>'
             + '</div>';
         }
@@ -1661,7 +1666,8 @@ footer{padding-bottom:84px}
       if (!fileInput || fileInput.dataset.varFile === undefined) return;
       var idx = Number(fileInput.dataset.varFile);
       var f = fileInput.files[0];
-      if (!f || !varsProduto[idx]) return;
+      var varAlvo = varsProduto[idx];
+      if (!f || !varAlvo) return;
 
       uploadsEmAndamento++;
       atualizarStatusBotaoSalvar();
@@ -1684,26 +1690,30 @@ footer{padding-bottom:84px}
           api("imagem", { dados: c.toDataURL("image/jpeg", .85) }).then(function (r) {
             uploadsEmAndamento = Math.max(0, uploadsEmAndamento - 1);
             atualizarStatusBotaoSalvar();
+            var curIdx = varsProduto.indexOf(varAlvo);
+            var curStatusEl = curIdx > -1 ? $("var-status-" + curIdx) : statusEl;
             if (r.ok) {
-              varsProduto[idx].imagem = r.url;
-              var pvEl = $("var-pv-" + idx);
+              varAlvo.imagem = r.url;
+              var pvEl = curIdx > -1 ? $("var-pv-" + curIdx) : null;
               if (pvEl) pvEl.innerHTML = '<img src="' + esc(r.url) + '" alt="">';
-              if (statusEl) {
-                statusEl.textContent = "✓ Enviada";
-                statusEl.style.color = "var(--g)";
+              if (curStatusEl) {
+                curStatusEl.textContent = "✓ Enviada";
+                curStatusEl.style.color = "var(--g)";
               }
             } else {
-              if (statusEl) {
-                statusEl.textContent = r.erro || "Falha no envio";
-                statusEl.style.color = "var(--rd)";
+              if (curStatusEl) {
+                curStatusEl.textContent = r.erro || "Falha no envio";
+                curStatusEl.style.color = "var(--rd)";
               }
             }
           }).catch(function () {
             uploadsEmAndamento = Math.max(0, uploadsEmAndamento - 1);
             atualizarStatusBotaoSalvar();
-            if (statusEl) {
-              statusEl.textContent = "Erro de conexão";
-              statusEl.style.color = "var(--rd)";
+            var curIdx = varsProduto.indexOf(varAlvo);
+            var curStatusEl = curIdx > -1 ? $("var-status-" + curIdx) : statusEl;
+            if (curStatusEl) {
+              curStatusEl.textContent = "Erro de conexão";
+              curStatusEl.style.color = "var(--rd)";
             }
           });
         };
@@ -1748,13 +1758,16 @@ footer{padding-bottom:84px}
         varsProduto = JSON.parse(JSON.stringify(p.variacoes));
       } else if (p && p.cores && p.cores.split(",").map(function(c){ return c.trim(); }).filter(Boolean).length > 1) {
         var coresIniciais = p.cores.split(",").map(function(c){ return c.trim(); }).filter(Boolean);
+        var estTotal = parseInt(p.estoque, 10) || 0;
+        var estBase = Math.floor(estTotal / coresIniciais.length);
+        var estResto = estTotal % coresIniciais.length;
         varsProduto = coresIniciais.map(function(corNome, cIdx) {
           return {
             id: "v_" + Date.now() + "_" + cIdx,
             imagem: cIdx === 0 ? (p.imagem || "") : "",
             nome: corNome,
             preco: (p.preco !== undefined) ? p.preco : "",
-            estoque: (p.estoque !== undefined) ? p.estoque : "",
+            estoque: estBase + (cIdx < estResto ? 1 : 0),
             tamanhos: {}
           };
         });
@@ -1863,6 +1876,10 @@ footer{padding-bottom:84px}
     function formatarDataHora(val) {
       if (!val) return "";
       var str = String(val).trim();
+      var mMatch = str.match(/^(\d{2}\/\d{2}\/\d{4})(?:\s+(\d{2}:\d{2})(?::\d{2})?)?/);
+      if (mMatch) {
+        return mMatch[1] + (mMatch[2] ? ' às ' + mMatch[2] : '');
+      }
       var d = new Date(str);
       if (!isNaN(d.getTime()) && (str.indexOf("GMT") > -1 || str.indexOf("T") > -1 || isNaN(Number(str)))) {
         var dia = ('0' + d.getDate()).slice(-2);
@@ -1871,10 +1888,6 @@ footer{padding-bottom:84px}
         var h = ('0' + d.getHours()).slice(-2);
         var m = ('0' + d.getMinutes()).slice(-2);
         return dia + '/' + mes + '/' + ano + ' às ' + h + ':' + m;
-      }
-      var mMatch = str.match(/^(\d{2}\/\d{2}\/\d{4})(?:\s+(\d{2}:\d{2})(?::\d{2})?)?/);
-      if (mMatch) {
-        return mMatch[1] + (mMatch[2] ? ' às ' + mMatch[2] : '');
       }
       return str;
     }
@@ -1938,7 +1951,8 @@ footer{padding-bottom:84px}
       $("ped-tb").innerHTML = vPedidos.map(function (p) {
         var telFmt = formatarTel(p.telefone);
         var telDigits = (p.telefone || "").replace(/\D/g, "");
-        var zapUrl = telDigits ? "https://wa.me/55" + telDigits : "";
+        var zapNum = telDigits ? (telDigits.indexOf("55") === 0 && telDigits.length >= 12 ? telDigits : "55" + telDigits) : "";
+        var zapUrl = zapNum ? "https://wa.me/" + zapNum : "";
         var itensPreview = esc(p.itens || "").replace(/; /g, "<br>");
         var dataFmt = formatarDataHora(p.data_hora);
         var idFmt = formatarIdPedido(p.id);
@@ -2075,11 +2089,14 @@ footer{padding-bottom:84px}
         if (sigAtual !== sigNova) {
           var antes = (S.pedidos || []).length;
           S.pedidos = novos;
+          if (r.resumoPed) S.resumoPed = r.resumoPed;
           salvarCacheLocal();
           drawPed();
           if (novos.length > antes && antes > 0) {
             toast("🔔 Novo pedido recebido: " + novos[0].id + " (" + (novos[0].nome || 'Cliente') + ")");
           }
+        } else if (r.resumoPed) {
+          S.resumoPed = r.resumoPed;
         }
       });
     }
@@ -2132,7 +2149,20 @@ footer{padding-bottom:84px}
         toast("Status atualizado para “" + novoStatus + "”.");
         if (S.pedidos) {
           for (var i = 0; i < S.pedidos.length; i++) {
-            if (S.pedidos[i].id === pedId) { S.pedidos[i].status = novoStatus; break; }
+            if (S.pedidos[i].id === pedId) {
+              var stAntigo = S.pedidos[i].status;
+              var valPed = Number(S.pedidos[i].total) || 0;
+              S.pedidos[i].status = novoStatus;
+              if (S.resumoPed) {
+                var eraPend = (stAntigo === "Recebido" || stAntigo === "Em preparo" || stAntigo === "Pronto / Enviado");
+                var ehPend = (novoStatus === "Recebido" || novoStatus === "Em preparo" || novoStatus === "Pronto / Enviado");
+                if (eraPend && !ehPend) S.resumoPed.pendentes = Math.max(0, (S.resumoPed.pendentes || 0) - 1);
+                if (!eraPend && ehPend) S.resumoPed.pendentes = (S.resumoPed.pendentes || 0) + 1;
+                if (stAntigo !== "Cancelado" && novoStatus === "Cancelado") S.resumoPed.faturamento = Math.max(0, Number(((S.resumoPed.faturamento || 0) - valPed).toFixed(2)));
+                if (stAntigo === "Cancelado" && novoStatus !== "Cancelado") S.resumoPed.faturamento = Number(((S.resumoPed.faturamento || 0) + valPed).toFixed(2));
+              }
+              break;
+            }
           }
           salvarCacheLocal();
           drawPed();
@@ -2161,8 +2191,9 @@ footer{padding-bottom:84px}
       var telDigits = (p.telefone || "").replace(/\D/g, "");
       var zapBtn = $("ped-det-zap-btn");
       if (telDigits) {
+        var zapNum = (telDigits.indexOf("55") === 0 && telDigits.length >= 12) ? telDigits : ("55" + telDigits);
         var txtMsg = encodeURIComponent("Olá, " + (p.nome || "cliente") + "! Entramos em contato da TF Life sobre o seu pedido #" + p.id + ".");
-        zapBtn.href = "https://wa.me/55" + telDigits + "?text=" + txtMsg;
+        zapBtn.href = "https://wa.me/" + zapNum + "?text=" + txtMsg;
         zapBtn.style.display = "inline-flex";
       } else {
         zapBtn.style.display = "none";
@@ -2233,6 +2264,16 @@ footer{padding-bottom:84px}
         if (!r.ok) { toast(r.erro || "Erro ao excluir."); return; }
         modal("m5", false);
         toast("Pedido excluído.");
+        var pedRemovido = (S.pedidos || []).filter(function (x) { return x.id === id; })[0];
+        if (pedRemovido && S.resumoPed) {
+          S.resumoPed.total = Math.max(0, (S.resumoPed.total || 0) - 1);
+          if (pedRemovido.status !== "Cancelado") {
+            S.resumoPed.faturamento = Math.max(0, Number(((S.resumoPed.faturamento || 0) - (Number(pedRemovido.total) || 0)).toFixed(2)));
+          }
+          if (pedRemovido.status === "Recebido" || pedRemovido.status === "Em preparo" || pedRemovido.status === "Pronto / Enviado") {
+            S.resumoPed.pendentes = Math.max(0, (S.resumoPed.pendentes || 0) - 1);
+          }
+        }
         S.pedidos = (S.pedidos || []).filter(function (x) { return x.id !== id; });
         salvarCacheLocal();
         drawPed();
@@ -2254,7 +2295,7 @@ footer{padding-bottom:84px}
     $("kx").onclick = function () { modal("m2", false) };
     $("ks").onclick = function () {
       var b = $("ks"); busy(b, true, "Salvar");
-      var catData = { nome: $("kn").value, antigo: editC ? editC.nome : "", ordem: $("ko").value, ativa: $("ka").checked };
+      var catData = { nome: $("kn").value.trim(), antigo: editC ? editC.nome : "", ordem: $("ko").value, ativa: $("ka").checked };
       api("salvarCategoria", catData).then(function (r) {
         busy(b, false, "Salvar");
         if (!r.ok) { $("ke").textContent = r.erro || "Erro ao salvar."; return; }
@@ -2265,6 +2306,11 @@ footer{padding-bottom:84px}
           for (var i = 0; i < S.categorias.length; i++) {
             if (S.categorias[i].nome == editC.nome) { S.categorias[i] = { nome: catData.nome, ordem: Number(catData.ordem) || 0, ativa: catData.ativa }; break; }
           }
+          if (editC.nome !== catData.nome && S.produtos) {
+            S.produtos.forEach(function (pr) {
+              if (pr.categoria === editC.nome) pr.categoria = catData.nome;
+            });
+          }
         } else {
           S.categorias.push({ nome: catData.nome, ordem: Number(catData.ordem) || 0, ativa: catData.ativa });
         }
@@ -2272,6 +2318,7 @@ footer{padding-bottom:84px}
         salvarCacheLocal();
         preencherCats();
         drawC();
+        drawP();
       });
     };
     $("kd").onclick = function () {
@@ -2485,7 +2532,7 @@ footer{padding-bottom:84px}
       });
     };
 
-    document.addEventListener("keydown", function (e) { if (e.key == "Escape") ["m1", "m2", "m3", "m4", "m5"].forEach(function (m) { modal(m, false) }) });
+    document.addEventListener("keydown", function (e) { if (e.key == "Escape") ["m1", "m2", "m3", "m4", "m5", "modal-estoque"].forEach(function (m) { modal(m, false) }) });
     if (TOKEN) iniciar(); else telaLogin();
     setInterval(function () {
       if (!document.hidden && TOKEN && $("app") && !$("app").hidden) {
