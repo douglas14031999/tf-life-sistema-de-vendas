@@ -2,24 +2,24 @@
  * Service Worker - TF Life PWA
  * Gerencia cache do shell, modo offline e atualização de conteúdo
  */
-const CACHE_NAME = 'tflife-pwa-v2';
+const CACHE_NAME = 'tflife-pwa-v3';
 
 const STATIC_ASSETS = [
   './',
   './index.html',
   './admin.html',
   './manifest.webmanifest',
-  './favicon.png',
-  './apple-touch-icon.png',
-  './icon-192.png',
-  './icon-512.png',
-  './icon-maskable-192.png',
-  './icon-maskable-512.png',
-  './logo.png',
-  './logo-branca.png',
-  './logo-branca.svg',
-  './hero-leaf.png',
-  './og-image.jpg'
+  './img/favicon.png',
+  './img/apple-touch-icon.png',
+  './img/icon-192.png',
+  './img/icon-512.png',
+  './img/icon-maskable-192.png',
+  './img/icon-maskable-512.png',
+  './img/logo.png',
+  './img/logo-branca.png',
+  './img/logo-branca.svg',
+  './img/hero-leaf.png',
+  './img/og-image.jpg'
 ];
 
 self.addEventListener('install', (event) => {

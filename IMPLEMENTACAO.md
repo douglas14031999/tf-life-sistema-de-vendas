@@ -11,7 +11,7 @@ Guia completo para implantar, configurar e publicar a loja virtual PWA, o painel
    - **Backend (API):** `Code.gs`
    - **Loja Virtual (PWA):** `index.html`, `manifest.webmanifest` e `sw.js`
    - **Painel Administrativo:** `admin.html`
-   - **Ícones e Identidade Visual:** `icon-192.png`, `icon-512.png`, `icon-maskable-192.png`, `icon-maskable-512.png`, `apple-touch-icon.png`, `favicon.png`, `logo.png`, `logo-branca.png`, `logo-branca.svg`, `hero-leaf.png` e `og-image.jpg`
+   - **Ícones e Identidade Visual (`img/`):** `img/icon-192.png`, `img/icon-512.png`, `img/icon-maskable-192.png`, `img/icon-maskable-512.png`, `img/apple-touch-icon.png`, `img/favicon.png`, `img/logo.png`, `img/logo-branca.png`, `img/logo-branca.svg`, `img/hero-leaf.png` e `img/og-image.jpg`
    - **Domínio:** `CNAME`
 
 ---
