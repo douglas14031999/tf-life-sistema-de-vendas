@@ -123,6 +123,9 @@ function bumpPV() { try { CacheService.getScriptCache().put('pv', String(Date.no
 function versao() { return { ok: 1, pv: String(CacheService.getScriptCache().get('pv') || '0') }; }
 
 function doGet(e) {
+  if (!getSheet('Usuarios') || !getSheet('Produtos') || !getSheet('Categorias') || !getSheet('Configuracoes')) {
+    garantirEstruturaPlanilha();
+  }
   var p = (e && e.parameter) || {};
   if (p.a === 'cliente' || p.a === 'buscarCliente') {
     return out(buscarCliente({ telefone: onlyDigits(p.tel || p.telefone), device_id: String(p.dev || p.device_id || p.dispositivo || '').trim() }));
@@ -139,6 +142,9 @@ var SEM_LOCK = { login: 1, tudo: 1, pedidos: 1, versao: 1, buscarCliente: 1, val
 
 function doPost(e) {
   try {
+    if (!getSheet('Usuarios') || !getSheet('Produtos') || !getSheet('Categorias') || !getSheet('Configuracoes')) {
+      garantirEstruturaPlanilha();
+    }
     var d = JSON.parse(e.postData.contents), f = ACOES[d.a];
     if (!f) return out({ ok: 0, erro: 'Ação inválida.' });
     if (!PUBLICAS[d.a]) {
@@ -287,12 +293,67 @@ function imagem(d) {
   return { ok: 1, url: 'https://drive.google.com/thumbnail?id=' + f.getId() + '&sz=w900' };
 }
 
+/* ---------- Configuração automática da planilha ---------- */
+function garantirEstruturaPlanilha() {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    _SHEETS_MAP = null;
+    var sProd = getOuCriarAba('Produtos', PROD);
+    try { sProd.getRange('A:A').setNumberFormat('@'); } catch (x) {}
+
+    var sCat = getOuCriarAba('Categorias', ['nome', 'ordem', 'ativa']);
+    if (sCat.getLastRow() < 2) {
+      sCat.getRange(2, 1, 1, 3).setValues([['Geral', 1, true]]);
+      invC('Categorias');
+    }
+
+    var sCfg = getOuCriarAba('Configuracoes', ['chave', 'valor']);
+    try { sCfg.getRange('B:B').setNumberFormat('@'); } catch (x) {}
+    if (sCfg.getLastRow() < 2) {
+      sCfg.getRange(2, 1, 2, 2).setValues([
+        ['whatsapp', '5500000000000'],
+        ['faixa', 'Pagamento por Pix ou cartão|Quentinhas feitas no dia|Entrega local']
+      ]);
+      invC('Configuracoes');
+    }
+
+    var sUsr = getOuCriarAba('Usuarios', ['usuario', 'nome', 'senha_hash', 'ativo', 'trocar_senha']);
+    try { sUsr.getRange('A:A').setNumberFormat('@'); } catch (x) {}
+    if (sUsr.getLastRow() < 2) {
+      sUsr.getRange(2, 1, 1, 5).setValues([['admin', 'Administrador', hash('admin', 'tflife123'), true, true]]);
+      inv('Usuarios');
+    }
+
+    garantirAbaPedidos();
+    garantirAbaClientes();
+    garantirAbaCupons();
+
+    // Remove aba padrão vazia ('Página1' / 'Sheet1') se outras abas já foram criadas
+    if (SS.getSheets().length > 1) {
+      ['Página1', 'Sheet1'].forEach(function (padrao) {
+        var sp = getSheet(padrao);
+        if (sp && sp.getLastRow() === 0) {
+          try { SS.deleteSheet(sp); _SHEETS_MAP = null; } catch (x) {}
+        }
+      });
+    }
+  } finally {
+    lock.releaseLock();
+  }
+}
+function configurarPlanilha() {
+  garantirEstruturaPlanilha();
+  limparCache();
+}
+
 /* ---------- Gatilho de manutenção (rodar instalarGatilhos() uma vez no editor) ---------- */
 function manutencao() {
   try { processarFilaDrive(); } catch (x) { Logger.log(x); }
   try { lojaTexto(); } catch (x) { Logger.log(x); }
 }
 function instalarGatilhos() {
+  garantirEstruturaPlanilha();
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'manutencao') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('manutencao').timeBased().everyMinutes(5).create();
 }

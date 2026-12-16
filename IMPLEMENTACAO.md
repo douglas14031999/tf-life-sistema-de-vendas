@@ -16,38 +16,14 @@ Guia completo para implantar, configurar e publicar a loja virtual PWA, o painel
 
 ---
 
-## Passo 2: Criar a Planilha no Google Sheets (Banco de Dados)
+## Passo 2: Criar a Planilha em Branco no Google Sheets
 
-1. Acesse o [Google Sheets](https://sheets.google.com) e crie uma nova planilha (ex.: `TF Life – Loja (dados)`).
-2. As abas **`Pedidos`**, **`Clientes`** e **`Cupons`** são criadas automaticamente pelo sistema no primeiro uso (`garantirAbaPedidos`, `garantirAbaClientes` e `garantirAbaCupons`).
-3. Crie manualmente as **4 abas base** abaixo, respeitando exatamente os nomes das abas e os cabeçalhos na **linha 1**:
+1. Acesse o [Google Sheets](https://sheets.google.com) e crie uma **nova planilha em branco** (ex.: `TF Life – Loja (dados)`).
+2. **Não é necessário criar nenhuma aba ou cabeçalho manualmente.** Todas as 7 abas (`Produtos`, `Categorias`, `Configuracoes`, `Usuarios`, `Pedidos`, `Clientes` e `Cupons`), formatações, categoria inicial, configurações e o usuário administrador padrão são criados **automaticamente** pelo `Code.gs` ao executar `instalarGatilhos()` (ou `configurarPlanilha()`), ou automaticamente na primeira requisição à API.
 
-### 1. Aba `Produtos`
-| A | B | C | D | E | F | G | H | I | J | K | L | M |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `id` | `nome` | `categoria` | `descricao` | `descricao_completa` | `preco` | `estoque` | `etiqueta` | `ativo` | `imagem` | `cores` | `tamanhos` | `variacoes` |
-
-### 2. Aba `Categorias`
-| A | B | C |
-|---|---|---|
-| `nome` | `ordem` | `ativa` |
-
-### 3. Aba `Configuracoes`
-| A | B |
-|---|---|
-| `chave` | `valor` |
-
-Adicione as duas linhas iniciais abaixo a partir da linha 2:
-- `whatsapp` | `5582999999999` *(use `55` + DDD + número, somente dígitos)*
-- `faixa` | `Pagamento por Pix ou cartão|Quentinhas feitas no dia|Entrega local`
-
-### 4. Aba `Usuarios`
-| A | B | C | D | E |
-|---|---|---|---|---|
-| `usuario` | `nome` | `senha_hash` | `ativo` | `trocar_senha` |
-
-- Para o primeiro acesso, adicione um usuário na linha 2 (ex.: `admin` | `Administrador` | `<hash SHA-256>` | `TRUE` | `TRUE`).
-- O valor de `senha_hash` é gerado pela função `hash(usuario, senha)` presente no `Code.gs`.
+> **Acesso inicial gerado automaticamente no Painel Admin:**
+> - **Usuário:** `admin`
+> - **Senha temporária:** `tflife123` *(o sistema exigirá a troca para uma senha definitiva no primeiro login)*.
 
 ---
 
