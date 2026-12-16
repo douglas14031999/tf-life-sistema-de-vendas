@@ -6,7 +6,7 @@ Sistema completo de e-commerce PWA e gestão de pedidos integrado ao Google Shee
 
 ## 🚀 Funcionalidades
 
-### 🛍️ Loja Virtual (`index.html` / `TF_Life___Loja.html`)
+### 🛍️ Loja Virtual (`index.html`)
 - **PWA (Progressive Web App)**: Instalável na tela inicial de celulares e desktops, com funcionamento offline e detecção inteligente de app já instalado (sem exibir card repetido).
 - **Reconhecimento Automático de Dispositivos**: Identifica o aparelho do cliente via token seguro (`tflife_device_id`). Ao abrir o carrinho, preenche automaticamente telefone, nome e endereço em 0ms.
 - **Catálogo Otimizado**: Fotos com compressão, pré-carregamento com cache local e carregamento dinâmico ultrarrápido.
@@ -16,7 +16,7 @@ Sistema completo de e-commerce PWA e gestão de pedidos integrado ao Google Shee
   - Validação de limite de uso e data de validade.
 - **Finalização de Pedido**: Envio formatado direto para o WhatsApp da loja e gravação simultânea na planilha com baixa de estoque.
 
-### ⚙️ Painel de Administração (`admin.html` / `TF_Life___Administração.html`)
+### ⚙️ Painel de Administração (`admin.html`)
 - **Login Instantâneo em Pacote Único**: Retorna a autenticação e todo o catálogo de produtos/pedidos em uma única requisição.
 - **Miniaturas Ultraleves**: Miniaturas da tabela solicitam resoluções compactas (`sz=w100`), reduzindo em ~98% o peso das imagens na listagem.
 - **Acompanhamento de Pedidos**: Sincronização em tempo real de pedidos, faturamento e pendências com cálculo direto dos totais gerais.
