@@ -753,6 +753,10 @@ function precoItem(p, it) {
     if ((it.varId && v.id === it.varId) || (it.varNome && v.nome === it.varNome)) {
       var vp = Number(v.preco);
       if (v.preco !== '' && v.preco != null && !isNaN(vp) && vp >= 0) pr = vp;
+      if (v.precos_tam && it.tam && v.precos_tam[it.tam] !== '' && v.precos_tam[it.tam] != null) {
+        var tp = Number(v.precos_tam[it.tam]);
+        if (!isNaN(tp) && tp >= 0) pr = tp;
+      }
       break;
     }
   }
@@ -824,7 +828,7 @@ function pedido(d) {
               var tEst = parseInt(v.tamanhos[it.tam], 10) || 0;
               if (!checked[tk] && tEst < (tamMapa[tk] || 0)) {
                 checked[tk] = true;
-                falta.push(p.nome + ' (' + (v.nome || it.varNome) + ' Tam ' + it.tam + ' - restam ' + tEst + ')');
+                falta.push(p.nome + ' (' + (v.nome || it.varNome) + ' · ' + it.tam + ' - restam ' + tEst + ')');
               }
             }
             break;

@@ -174,11 +174,14 @@ tr:last-child td{border:0}
 .var-tam-head label{font-size:12.5px;font-weight:700;color:var(--tx);margin:0}
 .var-tam-subtotal{font-size:12px;color:var(--mu)}
 .var-tam-subtotal b{color:var(--ac)}
-.var-tam-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px}
-.var-tam-item{display:flex;flex-direction:column;gap:3px;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:6px;align-items:center}
+.var-tam-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:8px}
+.var-tam-item{display:flex;flex-direction:column;gap:4px;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:7px;align-items:stretch}
 .var-tam-item:focus-within{border-color:var(--ac)}
-.var-tam-label{font-size:12px;font-weight:800;color:var(--ac)}
-.var-tam-input{width:100%;height:30px;padding:2px 4px;font-size:13px;font-weight:700;text-align:center;border-radius:6px}
+.var-tam-label{font-size:12px;font-weight:800;color:var(--ac);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.var-tam-fields{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.var-tam-sub{display:flex;flex-direction:column;gap:2px}
+.var-tam-sub span{font-size:10px;color:var(--mu);text-align:center;font-weight:600}
+.var-tam-input,.var-tam-preco-input{width:100%;height:28px;padding:2px 4px;font-size:12px;font-weight:700;text-align:center;border-radius:6px}
 .var-no-img{font-size:11px;color:var(--mu)}
 
 /* estoque baixo */
@@ -547,11 +550,11 @@ footer{padding-bottom:84px}
           <div class="full"><label for="d">Descrição curta (aparece no card)</label><input id="d" maxlength="120" placeholder="Ex: Tecido leve e respirável"></div>
           <div class="full"><label for="dc">Descrição completa (aparece ao clicar em Adicionar)</label><textarea id="dc"
               rows="3" placeholder="Detalhes do produto, benefícios, composição…"></textarea></div>
-          <div><label for="co">Cores do produto (uma foto para cada cor)</label><input id="co" placeholder="Marrom, Azul, Roxo">
-            <p class="hint">Digite as cores separadas por vírgula. Uma foto será vinculada a cada cor automaticamente.</p>
+          <div><label for="co">Opções principais (uma foto por opção)</label><input id="co" placeholder="Ex: 250g, 500g ou Azul, Verde">
+            <p class="hint">Separe por vírgula se houver (ex: pesos, sabores ou cores). Uma foto será vinculada a cada opção.</p>
           </div>
-          <div><label for="ta">Tamanhos (opcional)</label><input id="ta" placeholder="P, M, G, GG">
-            <p class="hint">Separe por vírgula se houver. O estoque de cada tamanho é definido para cada cor abaixo.</p>
+          <div><label for="ta">Sub-opções / Variações (opcional)</label><input id="ta" placeholder="Ex: Frango, Boi ou P, M, G">
+            <p class="hint">Separe por vírgula se houver. Estoque e preço (iguais ou diferentes) são definidos abaixo.</p>
           </div>
 
           <!-- SEÇÃO DE FOTOS E VARIAÇÕES -->
@@ -1120,8 +1123,8 @@ footer{padding-bottom:84px}
             + '    <table class="est-table">'
             + '      <thead>'
             + '        <tr>'
-            + '          <th>Cor / Variação</th>'
-            + '          <th>Tamanho</th>'
+            + '          <th>Opção / Variação</th>'
+            + '          <th>Sub-opção</th>'
             + '          <th>Estoque</th>'
             + '          <th>Status</th>'
             + '        </tr>'
@@ -1157,15 +1160,26 @@ footer{padding-bottom:84px}
         var capaImg = p.imagem || (p.variacoes && p.variacoes[0] && p.variacoes[0].imagem);
         var thumbImg = capaImg ? capaImg.replace(/([?&]sz=)[ws]?\d+/i, "$1w100") : "";
         var precoTxt = br(p.preco);
-        if (p.variacoes && p.variacoes.length > 1) {
-          var precos = p.variacoes.map(function(vx){ return Number(vx.preco) || 0; }).filter(function(pr){ return pr > 0; });
-          if (precos.length) {
-            var minP = Math.min.apply(null, precos), maxP = Math.max.apply(null, precos);
-            if (minP !== maxP) precoTxt = "A partir de " + br(minP);
-          }
+        var precosLista = [];
+        if (p.variacoes && p.variacoes.length) {
+          p.variacoes.forEach(function (vx) {
+            var vp = Number(vx.preco);
+            if (!isNaN(vp) && vp > 0) precosLista.push(vp);
+            if (vx.precos_tam) {
+              Object.keys(vx.precos_tam).forEach(function (k) {
+                var tp = Number(vx.precos_tam[k]);
+                if (!isNaN(tp) && tp > 0) precosLista.push(tp);
+              });
+            }
+          });
+        }
+        if (precosLista.length) {
+          var minP = Math.min.apply(null, precosLista), maxP = Math.max.apply(null, precosLista);
+          if (minP !== maxP) precoTxt = "A partir de " + br(minP);
+          else precoTxt = br(minP);
         }
         var varBadge = (p.variacoes && p.variacoes.length > 1)
-          ? ' <small style="display:inline-block;padding:1px 6px;border-radius:99px;background:var(--bd);color:var(--mu);font-size:11px;font-weight:700">' + p.variacoes.length + ' fotos</small>'
+          ? ' <small style="display:inline-block;padding:1px 6px;border-radius:99px;background:var(--bd);color:var(--mu);font-size:11px;font-weight:700">' + p.variacoes.length + ' opções</small>'
           : '';
 
         var totalNumStyle = totalLow ? ' style="color:var(--rd);font-weight:700"' : '';
@@ -1324,19 +1338,29 @@ footer{padding-bottom:84px}
 
           if (temTams) {
             var novosTams = {};
-            var tamInputs = card.querySelectorAll(".var-tam-input");
+            var novosPrecosTam = {};
+            var tamItems = card.querySelectorAll(".var-tam-item");
             var sub = 0;
-            tamInputs.forEach(function (tin) {
+            tamItems.forEach(function (tItem) {
+              var tin = tItem.querySelector(".var-tam-input");
+              var pin = tItem.querySelector(".var-tam-preco-input");
+              if (!tin) return;
               var tm = tin.dataset.tam;
               var qVal = tin.value === "" ? 0 : parseInt(tin.value, 10);
               if (isNaN(qVal) || qVal < 0) qVal = 0;
               novosTams[tm] = qVal;
               sub += qVal;
+              if (pin && pin.value !== "") {
+                var pVal = parseFloat(pin.value);
+                if (!isNaN(pVal) && pVal >= 0) novosPrecosTam[tm] = pVal;
+              }
             });
             varsProduto[idx].tamanhos = novosTams;
+            varsProduto[idx].precos_tam = novosPrecosTam;
             varsProduto[idx].estoque = sub;
           } else {
             varsProduto[idx].tamanhos = {};
+            varsProduto[idx].precos_tam = {};
             if (estInp) varsProduto[idx].estoque = estInp.value === "" ? "" : parseInt(estInp.value, 10);
           }
         }
@@ -1357,6 +1381,12 @@ footer{padding-bottom:84px}
         totEst += e;
         var p = parseFloat(v.preco);
         if (!isNaN(p) && p >= 0 && p < menorPreco) menorPreco = p;
+        if (tams.length && v.precos_tam) {
+          tams.forEach(function (tm) {
+            var pt = parseFloat(v.precos_tam[tm]);
+            if (!isNaN(pt) && pt >= 0 && pt < menorPreco) menorPreco = pt;
+          });
+        }
 
         if (tams.length && v.tamanhos) {
           tams.forEach(function (tm) {
@@ -1373,9 +1403,9 @@ footer{padding-bottom:84px}
         if (tams.length) {
           tamsResumoEl.style.display = "block";
           var txtGrade = tams.map(function (tm) {
-            return 'Tam <b>' + esc(tm) + '</b>: ' + (totaisPorTam[tm] || 0) + ' un';
+            return '<b>' + esc(tm) + '</b>: ' + (totaisPorTam[tm] || 0) + ' un';
           }).join(' · ');
-          tamsResumoEl.innerHTML = 'Estoque por tamanho: ' + txtGrade;
+          tamsResumoEl.innerHTML = 'Estoque por sub-opção: ' + txtGrade;
         } else {
           tamsResumoEl.style.display = "none";
           tamsResumoEl.innerHTML = "";
@@ -1480,6 +1510,7 @@ footer{padding-bottom:84px}
           : '<span class="var-no-img">sem foto</span>';
 
         if (!v.tamanhos) v.tamanhos = {};
+        if (!v.precos_tam) v.precos_tam = {};
 
         var subtotalTam = 0;
         if (temTamanhos) {
@@ -1490,7 +1521,7 @@ footer{padding-bottom:84px}
         }
 
         var badgeText = (isMain ? 'Foto 1 (Capa Principal)' : 'Foto ' + (idx + 1))
-          + (corNome ? ' · Cor: <b>' + esc(corNome) + '</b>' : '');
+          + (corNome ? ' · Opção: <b>' + esc(corNome) + '</b>' : '');
 
         var uploadLabel = v.imagem
           ? ('Trocar foto' + (corNome ? ' (' + esc(corNome) + ')' : ''))
@@ -1500,25 +1531,29 @@ footer{padding-bottom:84px}
         if (temTamanhos) {
           var tamGridHtml = tams.map(function (tm) {
             var qVal = (v.tamanhos && v.tamanhos[tm] !== undefined) ? v.tamanhos[tm] : "";
+            var pVal = (v.precos_tam && v.precos_tam[tm] !== undefined) ? v.precos_tam[tm] : "";
             return '<div class="var-tam-item">'
-                 + '  <span class="var-tam-label">' + esc(tm) + '</span>'
-                 + '  <input type="number" min="0" step="1" class="var-tam-input" data-var-idx="' + idx + '" data-tam="' + esc(tm) + '" value="' + esc(qVal) + '" placeholder="0">'
+                 + '  <span class="var-tam-label" title="' + esc(tm) + '">' + esc(tm) + '</span>'
+                 + '  <div class="var-tam-fields">'
+                 + '    <div class="var-tam-sub"><span>Qtd</span><input type="number" min="0" step="1" class="var-tam-input" data-var-idx="' + idx + '" data-tam="' + esc(tm) + '" value="' + esc(qVal) + '" placeholder="0"></div>'
+                 + '    <div class="var-tam-sub"><span>R$ (opc.)</span><input type="number" min="0" step="0.01" class="var-tam-preco-input" data-var-idx="' + idx + '" data-tam="' + esc(tm) + '" value="' + esc(pVal) + '" placeholder="Igual"></div>'
+                 + '  </div>'
                  + '</div>';
           }).join("");
 
           estoqueInputHtml = '<div class="var-grid-2">'
             + '  <div>'
-            + '    <label>Preço (R$)</label>'
+            + '    <label>Preço padrão (R$)</label>'
             + '    <input type="number" step="0.01" min="0" class="var-preco" data-idx="' + idx + '" value="' + esc(v.preco !== undefined ? v.preco : '') + '" placeholder="0,00" required>'
             + '  </div>'
             + '  <div>'
-            + '    <label>Estoque total desta cor/foto</label>'
+            + '    <label>Estoque total desta opção</label>'
             + '    <input type="text" class="var-estoque-display" value="' + subtotalTam + ' un" readonly style="background:var(--tint);font-weight:700;color:var(--g);cursor:default">'
             + '  </div>'
             + '</div>'
             + '<div class="var-tam-box">'
             + '  <div class="var-tam-head">'
-            + '    <label>Quantidade por tamanho para ' + (corNome ? 'a cor <b>' + esc(corNome) + '</b>:' : 'esta foto:') + '</label>'
+            + '    <label>Estoque e preço por sub-opção' + (corNome ? ' (<b>' + esc(corNome) + '</b>)' : '') + ' — deixe R$ vazio para usar o preço padrão:</label>'
             + '    <span class="var-tam-subtotal">Subtotal: <b>' + subtotalTam + ' un</b></span>'
             + '  </div>'
             + '  <div class="var-tam-grid">' + tamGridHtml + '</div>'
@@ -1541,7 +1576,7 @@ footer{padding-bottom:84px}
           + '    <div class="var-badge ' + (isMain ? 'var-badge-main' : '') + '">'
           +        badgeText
           + '    </div>'
-          +      (varsProduto.length > 1 ? '<button type="button" class="var-btn-del" data-del-var="' + idx + '" title="Remover esta foto">✕ Remover</button>' : '')
+          +      (varsProduto.length > 1 ? '<button type="button" class="var-btn-del" data-del-var="' + idx + '" title="Remover esta opção">✕ Remover</button>' : '')
           + '  </div>'
           + '  <div class="var-card-body">'
           + '    <div class="var-img-box">'
@@ -1554,8 +1589,8 @@ footer{padding-bottom:84px}
           + '    </div>'
           + '    <div class="var-fields">'
           + '      <div>'
-          + '        <label>Cor vinculada a esta foto</label>'
-          + '        <input type="text" class="var-nome" data-idx="' + idx + '" value="' + esc(v.nome || '') + '" placeholder="Ex: Marrom, Azul, Roxo">'
+          + '        <label>Opção vinculada a esta foto</label>'
+          + '        <input type="text" class="var-nome" data-idx="' + idx + '" value="' + esc(v.nome || '') + '" placeholder="Ex: Padrão, 250g, Azul">'
           + '      </div>'
           +        estoqueInputHtml
           + '    </div>'
@@ -1570,7 +1605,7 @@ footer{padding-bottom:84px}
     $("btn-add-var").onclick = function () {
       salvarValoresAtuaisDosCampos();
       var defaultPreco = varsProduto.length ? (varsProduto[0].preco || "") : "";
-      var novaCor = "Cor " + (varsProduto.length + 1);
+      var novaCor = "Opção " + (varsProduto.length + 1);
       varsProduto.push({
         id: "v_" + Date.now() + "_" + Math.random().toString(36).substr(2, 4),
         imagem: "",
@@ -1596,6 +1631,21 @@ footer{padding-bottom:84px}
 
     $("vars-list").addEventListener("input", function (e) {
       var t = e.target;
+      if (t.classList.contains("var-tam-preco-input")) {
+        var pVarIdx = Number(t.dataset.varIdx);
+        var pTam = t.dataset.tam;
+        if (varsProduto[pVarIdx]) {
+          if (!varsProduto[pVarIdx].precos_tam) varsProduto[pVarIdx].precos_tam = {};
+          if (t.value === "") {
+            delete varsProduto[pVarIdx].precos_tam[pTam];
+          } else {
+            var pVal = parseFloat(t.value);
+            if (!isNaN(pVal) && pVal >= 0) varsProduto[pVarIdx].precos_tam[pTam] = pVal;
+          }
+        }
+        atualizarResumoVars();
+        return;
+      }
       if (t.classList.contains("var-tam-input")) {
         var varIdx = Number(t.dataset.varIdx);
         var tam = t.dataset.tam;
@@ -1634,7 +1684,7 @@ footer{padding-bottom:84px}
           var badgeEl = card.querySelector(".var-badge");
           if (badgeEl) {
             badgeEl.innerHTML = (isMain ? 'Foto 1 (Capa Principal)' : 'Foto ' + (idx + 1))
-              + (t.value ? ' · Cor: <b>' + esc(t.value) + '</b>' : '');
+              + (t.value && t.value.toLowerCase() !== "padrão" ? ' · Opção: <b>' + esc(t.value) + '</b>' : '');
           }
           var upBtn = card.querySelector(".var-upload-btn span");
           if (upBtn) {

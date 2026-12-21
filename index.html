@@ -3092,6 +3092,33 @@
     /* ---------- vitrine ---------- */
     function icone(c) { return I[c] || I._ }
     function chips() { $("ch").innerHTML = cats.map(function (c) { return '<button class="chip" aria-pressed="' + (c == cur) + '" data-c="' + esc(c) + '">' + esc(c) + '</button>' }).join("") }
+    function precoItemLoja(p, varItem, tam) {
+      if (varItem && varItem.precos_tam && tam && varItem.precos_tam[tam] !== '' && varItem.precos_tam[tam] != null) {
+        var tp = Number(varItem.precos_tam[tam]);
+        if (!isNaN(tp) && tp >= 0) return tp;
+      }
+      if (varItem && varItem.preco !== '' && varItem.preco != null) {
+        var vp = Number(varItem.preco);
+        if (!isNaN(vp) && vp >= 0) return vp;
+      }
+      return Number(p && p.preco) || 0;
+    }
+    function todosPrecosProduto(p) {
+      var list = [];
+      if (p.variacoes && p.variacoes.length) {
+        p.variacoes.forEach(function (vx) {
+          var vp = Number(vx.preco);
+          if (!isNaN(vp) && vp > 0) list.push(vp);
+          if (vx.precos_tam) {
+            Object.keys(vx.precos_tam).forEach(function (k) {
+              var tp = Number(vx.precos_tam[k]);
+              if (!isNaN(tp) && tp > 0) list.push(tp);
+            });
+          }
+        });
+      }
+      return list;
+    }
     function foto(p) {
       var img = p.imagem || (p.variacoes && p.variacoes[0] && p.variacoes[0].imagem);
       return img ? '<img src="' + esc(img) + '" alt="' + esc(p.nome) + '" loading="lazy">' : '<svg viewBox="0 0 24 24" aria-hidden="true">' + icone(p.categoria) + '</svg>';
@@ -3104,15 +3131,14 @@
           : (parseInt(p.estoque, 10) || 0);
         var esg = totEst < 1;
         var precoTxt = br(p.preco);
-        if (p.variacoes && p.variacoes.length > 1) {
-          var precos = p.variacoes.map(function (vx) { return Number(vx.preco) || 0; }).filter(function (pr) { return pr > 0; });
-          if (precos.length) {
-            var minP = Math.min.apply(null, precos), maxP = Math.max.apply(null, precos);
-            if (minP !== maxP) precoTxt = 'A partir de ' + br(minP);
-          }
+        var precos = todosPrecosProduto(p);
+        if (precos.length) {
+          var minP = Math.min.apply(null, precos), maxP = Math.max.apply(null, precos);
+          if (minP !== maxP) precoTxt = 'A partir de ' + br(minP);
+          else precoTxt = br(minP);
         }
         var varBadge = (p.variacoes && p.variacoes.length > 1)
-          ? ' <span style="font-size:11px;color:var(--mu)">(' + p.variacoes.length + ' fotos)</span>'
+          ? ' <span style="font-size:11px;color:var(--mu)">(' + p.variacoes.length + ' opções)</span>'
           : '';
         return '<article class="card" id="card-prod-' + esc(p.id) + '" data-card-prod="' + esc(p.id) + '"><div class="pic">' + (p.etiqueta ? '<span class="tag">' + esc(p.etiqueta) + '</span>' : '') + foto(p) + '</div><div class="cb"><small>' + esc(p.categoria) + '</small><h3>' + esc(p.nome) + '</h3><small>' + esc(p.descricao) + varBadge + '</small><div class="pr"><strong>' + precoTxt + '</strong><button class="add" data-i="' + esc(p.id) + '"' + (esg ? ' disabled' : '') + '>' + (esg ? 'Esgotado' : 'Adicionar') + '</button></div></div></article>'
       }).join("")
@@ -3165,7 +3191,7 @@
       var p = sel.p;
       var vars = (p.variacoes && p.variacoes.length) ? p.variacoes : [];
       var varItem = sel.varAtiva;
-      var curPreco = varItem ? Number(varItem.preco) : Number(p.preco);
+      var curPreco = precoItemLoja(p, varItem, sel.tam);
       var curImg = (varItem && varItem.imagem) ? varItem.imagem : p.imagem;
       var tams = lista(p.tamanhos);
 
@@ -3184,7 +3210,7 @@
 
       if (vars.length > 1) {
         var corAtivaNome = (varItem && varItem.nome) ? varItem.nome : sel.cor;
-        var tituloGal = corAtivaNome ? ('Cores disponíveis · <span style="color:var(--g)">' + esc(corAtivaNome) + '</span>') : ('Fotos & Opções (' + vars.length + ')');
+        var tituloGal = corAtivaNome ? ('Opções disponíveis · <span style="color:var(--g)">' + esc(corAtivaNome) + '</span>') : ('Fotos & Opções (' + vars.length + ')');
         h += '<div class="op"><b>' + tituloGal + '</b><div class="gal-vars">';
         vars.forEach(function (v, idx) {
           var isAtiva = (sel.varIdx === idx);
@@ -3205,15 +3231,17 @@
 
       var cores = lista(p.cores);
       if (cores.length && !vars.length) {
-        h += '<div class="op"><b>Cor <span class="st">(opcional)</span></b><div class="opt">' + cores.map(function (c) { return '<button data-cor="' + esc(c) + '" aria-pressed="' + (sel.cor == c) + '">' + esc(c) + '</button>' }).join("") + '</div></div>';
+        h += '<div class="op"><b>Opção <span class="st">(opcional)</span></b><div class="opt">' + cores.map(function (c) { return '<button data-cor="' + esc(c) + '" aria-pressed="' + (sel.cor == c) + '">' + esc(c) + '</button>' }).join("") + '</div></div>';
       }
       if (tams.length) {
-        h += '<div class="op"><b>Tamanho</b><div class="opt">';
+        h += '<div class="op"><b>Variação</b><div class="opt">';
         tams.forEach(function (c) {
           var isSel = (sel.tam == c);
           var rTam = restante(p, varItem, c);
           var esg = (rTam <= 0);
-          var badgeTxt = esg ? ' · Esgotado' : (rTam <= 5 ? ' · ' + rTam + ' un' : '');
+          var pTam = precoItemLoja(p, varItem, c);
+          var temPrecoDiff = varItem && varItem.precos_tam && varItem.precos_tam[c] !== '' && varItem.precos_tam[c] != null;
+          var badgeTxt = esg ? ' · Esgotado' : ((temPrecoDiff ? ' · ' + br(pTam) : '') + (rTam <= 5 ? ' · ' + rTam + ' un' : ''));
           h += '<button type="button" data-tam="' + esc(c) + '" aria-pressed="' + isSel + '"'
             + (esg ? ' class="btn-tam-esgotado"' : '') + '>'
             + esc(c) + '<span style="font-size:11px;opacity:0.8">' + badgeTxt + '</span></button>';
@@ -3223,13 +3251,13 @@
 
       var msgEstoque = '';
       if (tams.length && !sel.tam) {
-        msgEstoque = 'Selecione um tamanho acima';
+        msgEstoque = 'Selecione uma opção acima';
       } else if (rest <= 0) {
-        msgEstoque = 'Sem estoque disponível' + (sel.tam ? ' no tamanho ' + esc(sel.tam) : '');
+        msgEstoque = 'Sem estoque disponível' + (sel.tam ? ' em ' + esc(sel.tam) : '');
       } else if (rest <= 5) {
-        msgEstoque = 'Restam apenas ' + rest + ' disponíveis' + (sel.tam ? ' no tamanho ' + esc(sel.tam) : '');
+        msgEstoque = 'Restam apenas ' + rest + ' disponíveis' + (sel.tam ? ' em ' + esc(sel.tam) : '');
       } else {
-        msgEstoque = 'Em estoque (' + rest + ' disponíveis' + (sel.tam ? ' no tamanho ' + esc(sel.tam) : '') + ')';
+        msgEstoque = 'Em estoque (' + rest + ' disponíveis' + (sel.tam ? ' em ' + esc(sel.tam) : '') + ')';
       }
 
       h += '<div class="op"><b>Quantidade</b><div class="q"><button data-dq="-1" aria-label="Diminuir"' + (sel.q <= 1 || rest < 1 ? ' disabled' : '') + '>−</button><span aria-live="polite">' + (rest < 1 ? 0 : sel.q) + '</span><button data-dq="1" aria-label="Aumentar"' + (sel.q >= rest || rest < 1 ? ' disabled' : '') + '>+</button></div>'
@@ -3239,7 +3267,7 @@
       var bloqueado = (tams.length && !sel.tam) || rest < 1;
       $("go").disabled = bloqueado;
       if (tams.length && !sel.tam) {
-        $("go").textContent = "Selecione o tamanho";
+        $("go").textContent = "Selecione a opção";
       } else if (rest < 1) {
         $("go").textContent = "Esgotado";
       } else {
@@ -3249,14 +3277,14 @@
     function confirmar() {
       var p = sel.p;
       var varItem = sel.varAtiva;
-      var itPreco = varItem ? Number(varItem.preco) : Number(p.preco);
+      var itPreco = precoItemLoja(p, varItem, sel.tam);
       var itImg = (varItem && varItem.imagem) ? varItem.imagem : p.imagem;
       var itVarNome = varItem ? (varItem.nome || '') : '';
       var itVarId = varItem ? (varItem.id || varItem.nome || ('v_' + sel.varIdx)) : '';
 
-      if (lista(p.tamanhos).length && !sel.tam) { $("e1").textContent = "Escolha um tamanho para continuar."; return }
+      if (lista(p.tamanhos).length && !sel.tam) { $("e1").textContent = "Escolha uma opção para continuar."; return }
       var restAtual = restante(p, varItem, sel.tam);
-      if (restAtual < 1) { $("e1").textContent = "Tamanho esgotado nesta cor."; return }
+      if (restAtual < 1) { $("e1").textContent = "Opção esgotada no momento."; return }
       if (sel.q > restAtual) { $("e1").textContent = "Você atingiu o limite do estoque disponível (" + restAtual + " un)."; return }
 
       var x = cart.filter(function (i) {
@@ -3286,7 +3314,7 @@
         n += it.q;
         t += it.q * itPreco;
 
-        var v = [it.varNome ? "Opção: " + it.varNome : "", it.cor && it.cor !== it.varNome ? "Cor: " + it.cor : "", it.tam ? "Tam.: " + it.tam : ""].filter(Boolean).join(" · ");
+        var v = [it.varNome ? it.varNome : "", it.cor && it.cor !== it.varNome ? it.cor : "", it.tam ? it.tam : ""].filter(Boolean).join(" · ");
         var itImg = it.imagem || p.imagem;
         var imgHtml = itImg
           ? '<img src="' + esc(itImg) + '" alt="' + esc(p.nome) + '" loading="lazy">'
@@ -3388,7 +3416,7 @@
       if (p.variacoes && Array.isArray(p.variacoes)) {
         p.variacoes.forEach(function (v, idx) {
           if (v && v.imagem) {
-            var leg = v.nome ? (p.nome + ' · Cor: ' + v.nome) : p.nome;
+            var leg = v.nome ? (p.nome + ' · ' + v.nome) : p.nome;
             addFoto(v.imagem, leg, v.preco != null ? v.preco : p.preco, idx);
           }
         });
@@ -4447,8 +4475,8 @@
 
         var det = [];
         if (it.varNome) det.push(it.varNome);
-        if (it.cor && it.cor !== it.varNome) det.push("Cor: " + it.cor);
-        if (it.tam) det.push("Tam: " + it.tam);
+        if (it.cor && it.cor !== it.varNome) det.push(it.cor);
+        if (it.tam) det.push(it.tam);
 
         if (det.length) {
           msg += "   " + det.join(" | ") + "\n";
