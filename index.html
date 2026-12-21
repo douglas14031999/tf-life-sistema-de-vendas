@@ -3049,6 +3049,18 @@
       grid();
       cart = cart.filter(function (i) { return prod(i.id); });
       draw();
+      if (sel && sel.p && $("dr") && $("dr").classList.contains("on") && $("v1") && $("v1").classList.contains("on")) {
+        var pAtualizado = prod(sel.p.id);
+        if (pAtualizado) {
+          sel.p = pAtualizado;
+          if (pAtualizado.variacoes && pAtualizado.variacoes.length) {
+            sel.varAtiva = pAtualizado.variacoes[sel.varIdx] || pAtualizado.variacoes[0];
+          } else {
+            sel.varAtiva = null;
+          }
+          drawDetalhe();
+        }
+      }
       verificarLinkDiretoProduto();
       if (!isCached) {
         try { localStorage.setItem(CACHE_KEY, JSON.stringify(d)); } catch (e) { }

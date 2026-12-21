@@ -2,7 +2,7 @@
  * Service Worker - TF Life PWA
  * Gerencia cache do shell, modo offline e atualização de conteúdo
  */
-const CACHE_NAME = 'tflife-pwa-v5';
+const CACHE_NAME = 'tflife-pwa-v6';
 
 const STATIC_ASSETS = [
   './',
