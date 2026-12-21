@@ -63,7 +63,7 @@ O PWA (`sw.js` e `manifest.webmanifest`) exige conexão **HTTPS** para funcionar
    - Em **Build and deployment**, selecione **Deploy from a branch**.
    - Escolha a branch `main` e a pasta `/ (root)` e clique em **Save**.
 3. *(Opcional — Domínio próprio)*:
-   - Edite o arquivo `CNAME` com o domínio desejado (atualmente `tflife.provacanoa.tech`).
+   - Edite o arquivo `CNAME` com o domínio desejado (atualmente `tflife.com.br`).
    - Configure o DNS do domínio apontando para o GitHub Pages e ative a opção **Enforce HTTPS**.
 
 ---

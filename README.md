@@ -58,4 +58,4 @@ Sempre que houver atualizações no arquivo [`Code.gs`](Code.gs), siga este pass
 O site é hospedado através do GitHub Pages:
 1. No repositório, acesse **Settings** > **Pages**.
 2. Em **Build and deployment**, selecione a branch `main` e a pasta `/ (root)`.
-3. Domínio personalizado configurado: `https://tflife.provacanoa.tech` (ou `https://douglas14031999.github.io/tf-life-sistema-de-vendas/`).
+3. Domínio personalizado configurado: `https://tflife.com.br` (ou `https://douglas14031999.github.io/tf-life-sistema-de-vendas/`).
