@@ -6,7 +6,7 @@
  * DICA: execute UMA VEZ a função instalarGatilhos() no editor do Apps Script e autorize.
  * Ela cria um gatilho de 5 em 5 min que apaga fotos do Drive em segundo plano e mantém o cache da loja aquecido.
  */
-var SS = SpreadsheetApp.getActive();
+var _SS = null;
 var PROD = ['id','nome','categoria','descricao','descricao_completa','preco','estoque','etiqueta','ativo','imagem','cores','tamanhos','variacoes'];
 var MAX_TENT = 5, BLOQUEIO_S = 900, SESSAO_S = 21600;
 var MAX_PED = 200;                 // pedidos recentes enviados ao painel (resumoPed calcula os totais de todos)
@@ -16,10 +16,29 @@ var LIMITE_BUSCA_TEL_MIN = 150;    // limite global de segurança por minuto
 var _memo = {};                    // reaproveitamento de leitura dentro da mesma requisição
 var _SHEETS_MAP = null;
 
+function getSS() {
+  if (_SS) return _SS;
+  var active = SpreadsheetApp.getActive();
+  if (active) { _SS = active; return _SS; }
+  var P = PropertiesService.getScriptProperties();
+  var id = P.getProperty('ss_id');
+  if (id) {
+    try { _SS = SpreadsheetApp.openById(id); return _SS; } catch (x) {}
+  }
+  var it = DriveApp.getFilesByName('TF Life – Loja (dados)');
+  if (it.hasNext()) {
+    _SS = SpreadsheetApp.open(it.next());
+  } else {
+    _SS = SpreadsheetApp.create('TF Life – Loja (dados)');
+  }
+  P.setProperty('ss_id', _SS.getId());
+  return _SS;
+}
+
 function getSheet(nome) {
   if (!_SHEETS_MAP) {
     _SHEETS_MAP = {};
-    var sheets = SS.getSheets();
+    var sheets = getSS().getSheets();
     for (var i = 0; i < sheets.length; i++) {
       _SHEETS_MAP[sheets[i].getName()] = sheets[i];
     }
@@ -330,11 +349,12 @@ function garantirEstruturaPlanilha() {
     garantirAbaCupons();
 
     // Remove aba padrão vazia ('Página1' / 'Sheet1') se outras abas já foram criadas
-    if (SS.getSheets().length > 1) {
+    var ss = getSS();
+    if (ss.getSheets().length > 1) {
       ['Página1', 'Sheet1'].forEach(function (padrao) {
         var sp = getSheet(padrao);
         if (sp && sp.getLastRow() === 0) {
-          try { SS.deleteSheet(sp); _SHEETS_MAP = null; } catch (x) {}
+          try { ss.deleteSheet(sp); _SHEETS_MAP = null; } catch (x) {}
         }
       });
     }
@@ -480,7 +500,7 @@ function salvarConfig(d) {
 function getOuCriarAba(nome, cabecalhos) {
   var s = getSheet(nome);
   if (!s) {
-    s = SS.insertSheet(nome);
+    s = getSS().insertSheet(nome);
     s.getRange(1, 1, 1, cabecalhos.length).setValues([cabecalhos]).setFontWeight('bold');
     try { s.setFrozenRows(1); } catch (x) {}
     _SHEETS_MAP = null;
